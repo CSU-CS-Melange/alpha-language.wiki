@@ -13,7 +13,7 @@ The WriteC code generator works as a small set of steps, each of which can be ac
 4. Java has many built-in classes for writing strings to files, such as the `FileWriter` class.
    1. Again, this is certainly not part of the code generator, but it's worth noting.
 
-The following Xtend code shows a function which glues these pieces together in a convenient way.
+The following Xtend code shows a function which glues these pieces together in a convenient way. The equivalent Java code is found [below](#example-code-in-java).
 
 ```xtend
 package example.codegen
@@ -40,3 +40,31 @@ class CodeGenExample {
 # Code Generator Architecture and Design
 
 TODO
+
+# Example Code in Java
+
+This is the same example as [above](#writec-code-generator-usage), but in Java instead of Xtend.
+
+```java
+package example.codegen;
+
+import alpha.codegen.Program;
+import alpha.codegen.ProgramPrinter;
+import alpha.codegen.writeC.SystemConverter;
+import alpha.loader.AlphaLoader;
+import alpha.model.AlphaRoot;
+import alpha.model.AlphaSystem;
+import java.io.FileWriter;
+
+public class CodeGenExample {
+    public static void generateCode(String alphaFile, String systemName, String outputFile) throws IOException {
+        AlphaRoot root = AlphaLoader.loadAlpha(alphaFile);
+        AlphaSystem system = root.getSystem(systemName);
+        Program program = SystemConverter.convert(system);
+        String code = ProgramPrinter.print(program).toString();
+        FileWriter writer = new FileWriter(outputFile);
+        writer.write(code);
+        writer.close();
+    }
+}
+```
