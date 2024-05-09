@@ -62,6 +62,7 @@ public class CodeGenExample {
         AlphaSystem system = root.getSystem(systemName);
         Program program = SystemConverter.convert(system);
         String code = ProgramPrinter.print(program).toString();
+
         FileWriter writer = new FileWriter(outputFile);
         writer.write(code);
         writer.close();
