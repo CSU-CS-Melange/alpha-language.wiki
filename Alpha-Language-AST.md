@@ -32,3 +32,7 @@ TODO: Discuss them.
 ## Visitors
 
 TODO: discuss the node interfaces and the visitor classes.
+
+## Miscellaneous
+
+TODO: discuss things like calculator expressions, packages, and the "Use..." or "External..." nodes.
