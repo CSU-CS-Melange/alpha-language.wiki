@@ -77,7 +77,7 @@ Each AST node is an instance of one of these types and allows a visitor of that 
 The below diagram shows the various visitor classes and interfaces.
 An arrow from box A to box B means that B is an instance of A.
 
-TODO
+<img width="315" alt="Visitor Inheritance Diagram" src="https://github.com/CSU-CS-Melange/alpha-language/assets/11052946/a3027f4d-d0aa-4440-a58e-a317710b2082">
 
 ## Miscellaneous
 
