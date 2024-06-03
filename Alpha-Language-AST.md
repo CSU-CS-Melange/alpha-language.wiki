@@ -35,7 +35,7 @@ TODO: Discuss them.
 Compilers (including this one) make heavy use of the "visitor" design pattern.
 In short, a visitor is a class which walks through an AST (or a part of it) to accomplish some task.
 There are individual methods for each type of node that could be in the AST so the behavior can be tailored to that type of node.
-For general information on the visitor pattern, seethe links below, or read the associated chapter of the ["Design Patterns book"](https://books.google.com/books/about/Design_Patterns.html?id=6oHuKQe3TjQC.).
+For general information on the visitor pattern, seethe links below, or read the associated chapter of the ["Design Patterns book"](https://books.google.com/books/about/Design_Patterns.html?id=6oHuKQe3TjQC).
 
 - https://refactoring.guru/design-patterns/visitor
 - https://en.wikipedia.org/wiki/Visitor_pattern
