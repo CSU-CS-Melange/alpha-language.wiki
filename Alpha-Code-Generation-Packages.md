@@ -42,7 +42,7 @@ For more information about the builder and factory design patterns, see:
 - https://en.wikipedia.org/wiki/Builder_pattern
 - https://en.wikipedia.org/wiki/Factory_method_pattern
 - These are also well described in the Design Patterns book by Gamma, Helm, Johnson, and Vlissides (a.k.a. "gang of four")
-  -https://en.wikipedia.org/wiki/Design_Patterns
+    - https://en.wikipedia.org/wiki/Design_Patterns
 
 
 ## Name Checking
