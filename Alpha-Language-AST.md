@@ -26,10 +26,197 @@ They contain a `Variable`, which is the variable being populated.
 If the Alpha file used array notation, the names of the indices used are populated as the `indexNames`.
 Finally, there is an `AlphaExpression` describing what to populate into the variable.
 
+
 ## Alpha Expressions
 There are a variety of different `AlphaExpression` sub-classes.
+The most common ones are listed here.
 
-TODO: Discuss them.
+### Constant Expressions
+There are 3 kinds of constant expressions: boolean, integer, and real.
+They represent exactly what you'd expect: boolean, integer, and real-valued (floating point) constants.
+For convenience, there is a base `ConstantExpression` interface (extending `AlphaExpression`) which all three types of constants extend.
+The actual classes are `BooleanExpression`, `IntegerExpression`, and `RealExpression`.
+
+Here is an example of each kind of constant expression.
+
+```
+affine constantExpressions [N]->{:N>0}
+    outputs myBoolean, myInteger, myReal: {}
+    let myBoolean = true;
+        myInteger = 7;
+        myReal = 0.3;
+.
+```
+
+All constants are considered to be 0-dimensional.
+Sometimes, you can just use the constant and Alpha will figure out how to access it.
+For example, the equation `X = 7` is considered valid.
+However, in some cases, you will need to add an explicit dependence function around the constant.
+For example, the equation `X[i] = 7` is not valid, but writing it as `X[i] = (i->)@7` works.
+
+
+### Index Expressions
+In Alpha, we keep values and indexes separate.
+However, sometimes we want to use an index as if it were a value.
+In this case, we use an `IndexExpression`.
+These are affine functions with a 1D output which evaluate to the value of that expression.
+
+Index expressions will use the `val` keyword, as you are getting the "value" of the expression.
+In function notation, you write the affine function in parentheses after the keyword.
+In array notation, you write the output expression in square brackets.
+
+Here are examples of index expressions in both function and array notations.
+Both examples assign the value of `N-i` to the variable at index `i`.
+
+```
+affine indexExpressions [N]->{:N>0}
+    outputs myIndexFuncNotation, myIndexArrayNotation: [N]
+    let myIndexFuncNotation  = val(i->N-i);
+        myIndexArrayNotation = val[N-i];
+.
+```
+
+
+### Variable Expressions
+A `VariableExpression` is used to access the value of a variable at some point in the domain.
+Most often, you will see it combined with a dependence function.
+However, there are some cases where you can skip that.
+In these cases, the variable is implicitly accessed by the identity function.
+
+Here is an example of a variable expression (i.e., the use of `X`) with an implicit identity function.
+Notice that the domain of `X` is actually larger than the domain of `Y`.
+This is OK, and is equivalent to writing `Y[i] = X[i]`.
+
+```
+affine variableExpressionExample [N]->{:N>0}
+    inputs  X: [100]
+    outputs Y: [5]
+    let     Y = X;
+.
+```
+
+Here is another, more common kind of example you might see.
+This uses a dependence function to access our variable `X`.
+Note that the variable expression is ONLY the use of `X`.
+The array notation for how `X` is accessed (i.e., `[i+5]`) is a dependence function.
+
+```
+affine variableExpressionExample2 [N]->{:N>0}
+    inputs  X: [100]
+    outputs Y: [5]
+    let     Y[i] = X[i+5];
+```
+
+
+### Unary, Binary, and Multi-Arg Expressions
+Unary and binary expressions are the same as in pretty much every other language: unary expressions apply an operator to a single operand, and binary expressions apply an operator to two operands.
+Multi-arg expressions are an extension of this, applying an operator to any number of operands (at least one).
+
+There are some semi-non-standard operators.
+For example, you can use `min`, `max`, `and`, etc. as an infix binary operator (e.g., `X max Y`).
+Additionally, the operator to check if two values are equal is a single `=` character (instead of the standard `==`).
+
+Here are some examples of each kind of expression.
+Note: the multi-arg example of `sum(X)` does NOT compute the sum of all elements in `X`.
+Instead, at index `i`, it would simply return `X[i]` since there are no other expressions to add.
+That example could simply have been written as `multiArgExample1 = X`.
+
+```
+affine operatorExpressionExamples [N]->{:N>0}
+    inputs  X, Y, Z: [N]
+    outputs unaryExample: [N]
+            binaryExample1, binaryExample2: [N]
+            multiArgExample1, multiArgExample2: [N]
+    let
+        unaryExample = -X;
+        binaryExample1 = X + Y;
+        binaryExample2 = X max Y;
+        multiArgExample1 = sum(X);
+        multiArgExample2 = min(X, Y, Z);
+.
+```
+
+
+### Dependence Expressions
+A dependence expression is defined as an affine function mapping points in the context domain of the dependence expression's parent to points in the context domain of the dependence expression's child.
+This is commonly used to access the value of a variable at a particular index, as in the examples below.
+For `Y1`, we use array notation, and the dependence expression can be thought of as the `[2i]` part.
+For `Y2`, we use function notation, with the dependence expression being the `(i->2i)@` part.
+Both of these notations specify the exact same thing.
+
+```
+affine dependenceExpressionExample1 [N]->{:N>0}
+    inputs  X: [2N]
+    outputs Y1, Y2: [N]
+    let     Y1[i] = X[2i];
+            Y2 = (i->2i)@X;
+.
+```
+
+A slightly more complex use case is when the child of a dependence function is not a variable expression.
+In these cases, you can think of it as applying a change of basis from the context of the dependence's parent to the context of the dependence's child.
+However, this isn't often how we like to write things.
+An important feature of the `Normalization` transformation (which puts an arbitrary Alpha program into a standardized normal form) will actually "push" dependence functions down so their child is a leaf node (i.e., variable, index, or constant expression).
+
+Here is an example where a dependence function is used as a change of basis.
+The equation for `Z1` uses it in this way.
+The equation for `Z2` is exactly equivalent to the equation for `Z1`, but with the dependence function "pushed down" like it would be if you applied `Normalization` to `Z1`.
+However, both are perfectly legal ways of writing the exact same thing.
+
+```
+affine dependenceExpressionExample2 [N]->{:N>0}
+    inputs  X, Y: [2N]
+    outputs Z1, Z2: [N]
+    let     Z1 = (i->2i)@(X+Y);
+            Z2 = X[2i] + Y[2i];
+.
+```
+
+
+### Restrict Expressions
+TODO
+
+
+### Case Expressions
+TODO
+
+Also talk about `AutoRestrictExpressions` here.
+
+
+### Reduce Expressions
+TODO
+
+
+## Context Domains and Expression Domains
+Every Alpha expression contains two important domains (which are `ISLSet` objects): a _context domain_ and an _expression domain_.
+These are intended to be computed by the `alpha.model.AlphaInternalStateConstructor` class, which in turn uses the `alpha.model.ContextDomainCalculator` and `alpha.model.ExpressionDomainCalculator` classes.
+
+An expression's _expression domain_ is the set of points at which it's possible to evaluate the expression.
+This is computed in a bottom-up fashion for the entire AST.
+The table below roughly describes how this is calculated for each type of node.
+Note: leaf nodes of the AST will always be constant, index, and variable expressions.
+
+| Expression Type   | Expression Domain                                                               |
+| ----------------- | ------------------------------------------------------------------------------- |
+| Constant          | The 0-dimensional universe.                                                     |
+| Index             | The universe for the index function's domain.                                   |
+| Variable          | The domain of the variable itself.                                              |
+| Case              | The union of the expression domains of the children.                            |
+| Binary, Multi-Arg | The intersection of the expression domains of the children.                     |
+| Dependence        | The pre-image of the child's expression domain by the dependence function.      |
+| Reduce            | The image of the reduction body's expression domain by the projection function. |
+
+An expression's _context domain_ is the set of points where the expression needs to be evaluated at.
+Unlike the expression domain, it's computed top-down from the system outputs.
+For most nodes, this is simply the intersection of its expression domain and its parent's context domain.
+However, sometimes the parent's context domain must be transformed.
+These cases are listed in the table below.
+
+| Expression Type | Transform of Parent's Context Domain                                     |
+| --------------- | ------------------------------------------------------------------------ |
+| Dependence      | The image of the parent's context domain by the dependence function.     |
+| Reduce          | The pre-image of the parent's context domain by the projection function. |
+
 
 ## Visitors
 Compilers (including this one) make heavy use of the "visitor" design pattern.
