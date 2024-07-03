@@ -26,6 +26,76 @@ They contain a `Variable`, which is the variable being populated.
 If the Alpha file used array notation, the names of the indices used are populated as the `indexNames`.
 Finally, there is an `AlphaExpression` describing what to populate into the variable.
 
+### Use Equations
+Use equations allow one system to define some variables as the outputs of another system (called a _subsystem_).
+Since systems can have multiple outputs, use equations may populate multiple variables.
+
+A use equation is written as:
+
+- (Optional): a domain of points where a new instance of the subsystem is created at each point. If this is left out, then only one instance of the subsystem is created.
+  - The `over` keyword is used before this domain.
+  - There is another form that uses array notation similar to variable domains, where you specify the size of each dimension in square brackets, then the names of the indices in another set of square brackets (with the `as` keyword in between).
+  - For example, `{[i,j]: 0<=i,j<N}` would be the same as `[N,N] as [i,j]`.
+- (Optional): a list of additional index names to use. These won't create additional instances of the subsystem, but may be helpful (or necessary) for complex usage of subsystems.
+- A parenthesized list of variables to populate (one per output of the subsystem).
+- An equals sign
+- The name of the system to use as the subsystem.
+- The values of the subsystem's parameters in square brackets.
+  - Each parameter can be defined as an affine expression (including the indices of the `over` domain if you're using that).
+- A parenthesized list of expressions to use as the inputs to the subsystem (one per input).
+
+Here's an example which is somewhat useless.
+The parent system, `UseEquationExample`, basically just creates a single instance of the `MaxAndSum` subsystem.
+
+```
+affine UseEquationExample1 [N]->{:N>0}
+    inputs  A: [N]
+    outputs maxA, sumA: {}
+    let
+        (maxA, sumA) = MaxAndSum[N](A);
+.
+affine MaxAndSum [N]->{:N>0}
+    inputs  A: [N]
+    outputs maxA, sumA: {}
+    let
+        maxA = reduce(max, (i->), A);
+        sumA = reduce( +,  (i->), A);
+.
+```
+
+Here's a slightly more complex example that creates `N` copies of `MaxAndSum` and uses it to compute a prefix max and a prefix sum of our input.
+
+```
+affine UseEquationExample2 [N]->{:N>0}
+    inputs  A: [N]
+    outputs prefixMax, prefixSum: [N]
+    let
+        over {[i]:0<=i<N}: (prefixMax[i], prefixSum[i]) = MaxAndSum[i+1](A);
+.
+```
+
+And here's a third example.
+The subsystem here computes the dot product of two vectors.[
+The main system computes square matrix multiplication as a set of `N^2` dot products.
+It also uses the array notation for the `over` domain.
+For the DotProduct subsystem instance at point `(i,j)` (of the `over` domain), when it reads its input `X[p]`, the use equation will map that to the point `A[i,p]`.
+Likewise, when that same subsystem instance reads `Y[p]`, it gets mapped to `B[p,j]`.
+
+```
+affine SquareMatMult [N]->{:N>0}
+    inputs  A, B: [N,N]
+    outputs C: [N,N]
+    let
+        over [N,N] as [i,j] with [k] : (C[i,j]) = DotProduct[N](A[i,k], B[k,j]);
+.
+
+affine DotProduct [N]->{:N>0}
+    inputs  X, Y: [N]
+    outputs Z: {}
+    let     Z = reduce(+, (p->), X[p] * Y[p]);
+.
+```
+
 
 ## Alpha Expressions
 There are a variety of different `AlphaExpression` sub-classes.
@@ -173,18 +243,123 @@ affine dependenceExpressionExample2 [N]->{:N>0}
 ```
 
 
-### Restrict Expressions
-TODO
-
-
 ### Case Expressions
-TODO
+Case expressions are used to implement piecewise functions.
+It has one or more child nodes, each of which have disjoint expression domains (the union of which forms the case expression's expression domain).
+When evaluating the case expression at some point, it will evaluate to whichever child expression is defined for that point.
+That is, the child expression whose expression domain contains the point.
 
-Also talk about `AutoRestrictExpressions` here.
+Here is an example of a case expression.
+Notice that the inputs all are defined over distinct subsets of the same space that `Y` is defined over.
+This effectively concatenates `A`, `B`, and `C` to produce our variable `Y`.
+
+```
+affine caseExpressionExample [N]->{:N>0}
+    inputs
+        A: {[i]:  0<=i<N}
+        B: {[i]:  N<=i<2N}
+        C: {[i]: 2N<=i<3N}
+    outputs
+        Y: {[i]: 0<=i<3N}
+    let
+        Y = case { A; B; C; };
+.
+```
 
 
 ### Reduce Expressions
-TODO
+In technical terms: a reduce expression computes some set of result points by applying an associative (and often commutative) operator to some collection of input points.
+This is what you'd use to specify a sum, product, min, max, etc.
+In mathematics, we'd call any such operation a "reduction".
+
+Inside our reduction, we have a set of input values specified by some expression.
+The reduction also produces some set of output values.
+Each output value is computed by combining one or more input values with the _reduction operator_ (sum, product, min, etc.).
+Reductions use a _projection function_ to figure out which input values to combine to produce each output value.
+The projection function is an affine function mapping points in the input expression's expression domain to points in the reduction output's expression domain.
+This function is allowed to be one-to-one (each output exactly equals some intput), many-to-one (each output combines a partition of the input), or many-to-many (the set of points combined for each output may overlap).
+All points of the input expression which are mapped to the same point of the output expression will be combined via the reduction operator.
+
+Here is a simple example of a reduction.
+We have a scalar output `Y`, which is computed as the sum of all values of `A`.
+The projection function, `(i->)` has a 1D domain and a 0-dimensional (scalar) output.
+This effectively maps all points in the expression domain of `A` to the empty set, meaning all the points in `A` will be combined together.
+
+```
+affine reduceExample1 [N]->{:N>0}
+    inputs  A: [N]
+    outputs Y: {}
+    let     Y = reduce(+, (i->), A);
+.
+```
+
+Here is an example of a reduction that implements matrix multiplication.
+Notice that our inputs and output are all 2D matrices.
+The projection function `(i,j,k->i,j)` has a 3D input over indices `i`, `j`, and `k`.
+This defines a 3D _reduction body_: the set of points at which the reduction can be evaluated (i.e., the expression domain of the expression inside the reduction).
+Each point `(i,j,k)` in our reduction body will compute `A[i,k] * B[k,j]`, and all points with the same `i` and `j` will be combined together (with the `+` operator) to produce the answer `Y[i,j]`.
+
+```
+affine reduceExample2 [N]->{:N>0}
+    inputs  A, B: [N,N]
+    outputs Y: [N]
+    let Y = reduce(+, (i,j,k->i,j), A[i,k] * B[k,j]);
+.
+```
+
+Here's an example with a more complicated projection function.
+Each point `Y[k]` is computed as the sum of all points `A[i,j]` where `i+j=k`.
+That is, `Y[k]` is the sum of all points on the `k`'th diagonal of `A`.
+For example, `Y[2] = A[2,0] + A[1,1] + A[0,2]`.
+
+```
+affine reduceExample3 [N]->{:N>0}
+    inputs  A: [N,N]
+    outputs Y: [2N]
+    let     Y = reduce(+, (i,j->i+j), A[i,j]);
+.
+```
+
+
+### Restrict and Auto-Restrict Expressions
+Restrict expressions are used to shrink the expression domain of the child expression.
+This is mostly just used for case expressions and reduce expressions.
+These are defined by an `ISLSet`, where the expression domain is restricted to the intersection of the child's expression domain and the restrict domain (expression domains are computed bottom-up).
+
+When used inside a case expression, the case only evaluates to the restrict's child expression if the case is being evaluated at some point in the restrict domain.
+Additionally, you may use a single `AutoRestrictExpression` within a case expression.
+This is done by using the `auto` keyword instead of supplying a specific set of points to restrict to.
+Effectively, this case will act as the default case, evaluating to the child of the auto-restrict expression at any point which is not in the expression domain of any other case.
+
+Here is an example of using both a restrict and an auto-restrict inside a case expression.
+
+```
+affine restrictCaseExample [N]->{:N>10}
+    inputs  A, B, C: [N]
+    outputs Y: [N]
+    let Y[i] = case{
+        {:i<5}: A[i];
+        {:5<=i and 2i<N}: B[i];
+        auto: C[i];
+    };
+.
+```
+
+When used inside a reduce expression, it ensures that only the desired points are reduced.
+Note that you cannot have an output of the reduction where no points are being reduced (at least one point is needed).
+
+Here is an example of a restriction inside a reduce expression which implements a prefix sum.
+That is, a point `Y[i]` is the sum of all points `X[0]` through `X[i]` inclusive.
+If we did not have the restriction here, then `j` has no upper bound.
+The result of this is that all values of `Y[i]` would be the same: the sum of all values in `X`.
+
+```
+affine restrictReduceExample [N]->{:N>0}
+    inputs  X: [N]
+    outputs Y: [N]
+    let     Y[i] = reduce(+, (i,j->i), {: 0<=j<=i}: X[j]);
+.
+```
 
 
 ## Context Domains and Expression Domains
@@ -203,6 +378,7 @@ Note: leaf nodes of the AST will always be constant, index, and variable express
 | Variable          | The domain of the variable itself.                                              |
 | Case              | The union of the expression domains of the children.                            |
 | Binary, Multi-Arg | The intersection of the expression domains of the children.                     |
+| Restrict          | The intersection of the child's expression domain and the restrict domain.      |
 | Dependence        | The pre-image of the child's expression domain by the dependence function.      |
 | Reduce            | The image of the reduction body's expression domain by the projection function. |
 
@@ -269,7 +445,3 @@ An arrow from box A to box B means that B is an instance of A.
 ## Miscellaneous
 
 TODO: discuss things like calculator expressions, packages, and the "Use..." or "External..." nodes.
-
-## Context and Expression Domains
-
-TODO: discuss these. Also, this section should probably be higher up in the document.
