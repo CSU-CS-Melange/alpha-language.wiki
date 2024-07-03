@@ -53,7 +53,7 @@ And let's say you have the following union map (with newlines and indentation ad
 
 ```
 [N] -> {
-    S1[i,j]   -> [i,j,0]:   0<=i,j<=N;
+    S0[i,j]   -> [i,j,0]:   0<=i,j<=N;
     S1[i,j,k] -> [i,j,k+1]: 0<=i,j<=N and 0<k<=N;
 }
 ```
