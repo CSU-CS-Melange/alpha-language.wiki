@@ -39,12 +39,12 @@ Operations like summation, product, or minimum are reductions.
 The standard mathematical format for a reduction is as follows:
 
 $$
-Y[f_p(z)] = \bigoplus_{z \in \mathcal{D}} X[f_r(z)]
+Y[f_p(z)] = \bigoplus_{z \in D} X[f_r(z)]
 $$
 
 The _reduction operator_ ($\oplus$) is the associative operator being applied to the inputs ($X$). This is usually a standard operator, such as addition or maximum, but could theoretically be any associative operator.
 
-An important concept in AlphaZ is the _reduction body_ ($\mathcal{D}$).
+An important concept in AlphaZ is the _reduction body_ ($D$).
 You can think of this as the set of loop iterations required to evaluate all of the outputs ($Y$).
 Since AlphaZ works within the polyhedral model, we can view the reduction body as being a polyhedral set of integer points.
 
@@ -115,11 +115,12 @@ $$
 Y_i = \sum_{j=0}^{i} X_{i-j}
 $$
 
-The reduction body $\mathcal{D}$ and reuse space $\ker(f_r)$ are as follows:
+The reduction body and reuse space are as follows:
 
 $$
-\mathcal{D} = \{ [i,j] \mid 0 \leq j \leq i < N \}
+D = \{ [i,j] \mid 0 \leq j \leq i < N \}
 $$
+
 $$
 \ker(f_r) = \{ [i,j] \mid i = j \}
 $$
@@ -132,7 +133,9 @@ The loop iterations in the overlap (the purple shaded region) are redundant, so 
 When we do so, we compute one of our answers (on the solid red line) using a previous answer and a constant number of input values.
 We can ignore the points on the solid blue line, as those don't relate to any of our original loop iterations.
 
-TODO: put the image here.
+<p align="center">
+<image src="https://github.com/user-attachments/assets/80cec69c-b95b-4bea-8ec6-936dcbed406b" width=20%/>
+</p>
 
 Applying simplification this way allows us to rewrite our original equation as shown below.
 Notice that we now can compute each $Y_i$ with a single addition (or none, in the case of the first answer).
@@ -149,12 +152,12 @@ GR06 defines how to apply simplification in section 5.3.
 Here, we'll cover it at a somewhat higher level, giving the intuition.
 See the paper itself for more of the exact details.
 
-Per GR06, let $\mathcal{D}_E$ be our original reduction body.
+Per GR06, let $D_E$ be our original reduction body.
 We are given some reuse vector $\rho_E$.
-The translation of our reduction body by reuse vector is $\mathcal{D}_{E'}$.
+The translation of our reduction body by reuse vector is $D_{E'}$.
 Let $f_p$ be our reduction's projection function.
 
-First, we compute three domains: the _add domain_ $\mathcal{D}_{add}$, the _intersect domain_ $\mathcal{D}_{int}$, and the _subtract domain_ $\mathcal{D}_{sub}$.
+First, we compute three domains: the _add domain_ $D_{add}$, the _intersect domain_ $D_{int}$, and the _subtract domain_ $D_{sub}$.
 These are calculated as shown below.
 In short: these are (potentially overlapping) subsets of our answers with specific properties.
 Answers in the add domain require that we accumulate a non-empty subset of inputs to compute that answer.
@@ -164,9 +167,9 @@ This requires an inverse operator to the reduction operator (e.g., subtraction i
 
 $$
 \begin{aligned}
-\mathcal{D}_{add} &= f_p (\mathcal{D}_E - \mathcal{D}_{E'}) \\
-\mathcal{D}_{int} &= f_p (\mathcal{D}_E \cap \mathcal{D}_{E'}) \\
-\mathcal{D}_{sub} &= f_p (\mathcal{D}_{E'} - \mathcal{D}_E)
+D_{add} &= f_p (D_E - D_{E'}) \\
+D_{int} &= f_p (D_E \cap D_{E'}) \\
+D_{sub} &= f_p (D_{E'} - D_E)
 \end{aligned}
 $$
 
@@ -175,20 +178,20 @@ These partitions are based on differences and intersections of the above three d
 Note: any time a "previously computed answer" is needed, the specific answer being referred to is determined by applying the projection function to the reuse vector.
 That is, for some answer $Y[z]$, its previous answer is $Y[z - f_p(\rho)]$.
 
-1. $\mathcal{D}_{add} - \mathcal{D}_{int}$:
+1. $D_{add} - D_{int}$:
    * These are the answers computed exclusively from inputs.
    * They are computed the same way they originally were.
-2. $\mathcal{D}_{int} - (\mathcal{D}_{add} \cup \mathcal{D}_{sub})$:
+2. $D_{int} - (D_{add} \cup D_{sub})$:
    * These are the answers where a previous answer was computed from the exact same set of inputs (i.e., the two answers are identical computations).
    * They are computed by simply copying that previously computed answer.
-3. $\mathcal{D}_{add} \cap (\mathcal{D}_{int} - \mathcal{D}_{sub})$:
+3. $D_{add} \cap (D_{int} - D_{sub})$:
    * These are the answers where a previous answer is computed from a strict subset of the inputs needed for this answer.
    * These answers are computed by copying the previous answer, then reducing the remaining inputs into that answer.
-4. $\mathcal{D}_{sub} \cap (\mathcal{D}_{int} - \mathcal{D}_{add})$:
+4. $D_{sub} \cap (D_{int} - D_{add})$:
    * These are the answers where a previous answer is computed from a strict superset of the inputs needed for this answer.
    * These answers are computed by copying the previous answer, then taking away the extra inputs.
    * This requires an inverse to the reduction operator. If no such inverse exists (e.g., with $\min$ or $\max$) and this set of answers is non-empty, we cannot apply simplification with this reuse vector.
-5. $\mathcal{D}_{add} \cap \mathcal{D}_{int} \cap \mathcal{D}_{sub}$:
+5. $D_{add} \cap D_{int} \cap D_{sub}$:
    * These are the answers where we take a previous answer, add some additional inputs, and remove some unnecessasry inputs.
    * Effectively, this case merges cases 3 and 4.
    * These answers are computed by copying the previous answer, reducing the remaining inputs into that answer, then taking away the unnecessary inputs.
